@@ -1,18 +1,56 @@
+import time
 import cv2
+import mediapipe as mp
+
+vision = mp.tasks.vision
+
+options = vision.HandLandmarkerOptions(
+    base_options=mp.tasks.BaseOptions(model_asset_path="models/hand_landmarker.task"),
+    running_mode=vision.RunningMode.VIDEO,
+    num_hands=1,
+)
+
+CONNECTIONS = [
+    (0, 1), (1, 2), (2, 3), (3, 4),
+    (0, 5), (5, 6), (6, 7), (7, 8),
+    (5, 9), (9, 10), (10, 11), (11, 12),
+    (9, 13), (13, 14), (14, 15), (15, 16),
+    (13, 17), (17, 18), (18, 19), (19, 20), (0, 17),
+]
 
 camera = cv2.VideoCapture(0)
+start = time.perf_counter()
+previous = start
 
-while True: 
-    ok, frame = camera.read()
-    if not ok:
-        print("Cant read from camera")
-        break
+with vision.HandLandmarker.create_from_options(options) as landmarker:
+    while True:
+        ok, frame = camera.read()
+        if not ok:
+            break
+        frame = cv2.flip(frame, 1)
 
-    frame = cv2.flip(frame, 1)
-    cv2.imshow("Webcam", frame)
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+        timestamp = int((time.perf_counter() - start) * 1000)
+        result = landmarker.detect_for_video(image, timestamp)
 
-    if cv2.waitKey(1) & 0xFF == ord("q"):
-        break
+        height, width = frame.shape[:2]
+        for hand in result.hand_landmarks:
+            points = [(int(p.x * width), int(p.y * height)) for p in hand]
+            for a, b in CONNECTIONS:
+                cv2.line(frame, points[a], points[b], (0, 255, 0), 2)
+            for point in points:
+                cv2.circle(frame, point, 4, (0, 0, 255), -1)
+
+        now = time.perf_counter()
+        fps = 1 / (now - previous)
+        previous = now
+        cv2.putText(frame, f"FPS: {fps:.0f}", (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
+
+        cv2.imshow("Hand tracking", frame)
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
 
 camera.release()
 cv2.destroyAllWindows()
