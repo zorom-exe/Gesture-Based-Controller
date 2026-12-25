@@ -1,6 +1,7 @@
 import time
 import cv2
 import mediapipe as mp
+from gestures import detect_gesture
 
 vision = mp.tasks.vision
 
@@ -41,7 +42,14 @@ with vision.HandLandmarker.create_from_options(options) as landmarker:
                 cv2.line(frame, points[a], points[b], (0, 255, 0), 2)
             for point in points:
                 cv2.circle(frame, point, 4, (0, 0, 255), -1)
-
+            for number, point in enumerate(points):
+                cv2.putText(frame, str(number), point,
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)            
+            name, confidence = detect_gesture(points)
+            label = f"{name} {confidence:.0%}" if name != "Unknown" else name
+            cv2.putText(frame, label, (10, 70),
+                        cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
+            
         now = time.perf_counter()
         fps = 1 / (now - previous)
         previous = now
