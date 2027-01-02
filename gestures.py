@@ -27,8 +27,10 @@ def detect_gesture(points):
 
     if thumb > 1 and straight == [True, True, True, True]:
         name, used = "Open Palm", fingers + [thumb]
-    elif straight == [True, True, False, False]:
-        name, used = "Peace", fingers
+    elif thumb < 1 and straight == [True, True, False, False]:
+        name, used = "Peace", fingers + [thumb]
+    elif thumb > 1 and straight == [True, True, False, False]:
+        name, used = "YVL", fingers + [thumb]
     elif straight == [True, False, False, False]:
         name, used = "Pointing", fingers
     else:

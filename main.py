@@ -2,6 +2,7 @@ import time
 import cv2
 import mediapipe as mp
 from gestures import detect_gesture
+from smoothing import Debouncer, Smoother
 
 vision = mp.tasks.vision
 
@@ -19,6 +20,8 @@ CONNECTIONS = [
     (13, 17), (17, 18), (18, 19), (19, 20), (0, 17),
 ]
 
+smoother = Smoother()
+debouncer = Debouncer()
 camera = cv2.VideoCapture(0)
 start = time.perf_counter()
 previous = start
@@ -34,6 +37,9 @@ with vision.HandLandmarker.create_from_options(options) as landmarker:
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         timestamp = int((time.perf_counter() - start) * 1000)
         result = landmarker.detect_for_video(image, timestamp)
+        if not result.hand_landmarks:
+            smoother.reset()
+            debouncer.update("Unknown")
 
         height, width = frame.shape[:2]
         for hand in result.hand_landmarks:
@@ -46,9 +52,12 @@ with vision.HandLandmarker.create_from_options(options) as landmarker:
                 cv2.putText(frame, str(number), point,
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)            
             name, confidence = detect_gesture(points)
-            label = f"{name} {confidence:.0%}" if name != "Unknown" else name
+            stable = debouncer.update(name)
+            label = f"{stable} {confidence:.0%}" if name == stable != "Unknown" else stable
             cv2.putText(frame, label, (10, 70),
                         cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
+            tip = smoother.update(points[8])
+            cv2.circle(frame, tip, 10, (255, 0, 255), 2)
             
         now = time.perf_counter()
         fps = 1 / (now - previous)
